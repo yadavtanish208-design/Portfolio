@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portfolio Tracker</title>
+<style>
+:root {
+  --bg: #0d1117;
+  --card: #161b22;
+  --border: #30363d;
+  --text: #e6edf3;
+  --muted: #8b949e;
+  --accent: #58a6ff;
+  --green: #3fb950;
+  --red: #f85149;
+  --amber: #d29922;
+  --purple: #a371f7;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+  padding: 1rem;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+header h1 { font-size: 1.4rem; color: var(--accent); }
+.header-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+button, input, select {
+  font: inherit;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  padding: 0.45rem 0.7rem;
+}
+button {
+  cursor: pointer;
+  background: var(--card);
+  transition: background 0.15s;
+}
+button:hover { background: #21262d; }
+button.primary {
+  background: #238636;
+  border-color: #2ea043;
+  color: #fff;
+}
+button.primary:hover { background: #2ea043; }
+button.sm {
+  padding: 0.25rem 0.55rem;
+  font-size: 0.8rem;
+}
+button.add-btn {
+  color: var(--green);
+  border-color: #2ea043;
+}
+button.danger {
+  color: var(--red);
+}
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem;
+}
+.card-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.card-value { font-size: 1.4rem; font-weight: 700; margin-top: 0.25rem; }
+.card-sub { font-size: 0.85rem; margin-top: 0.2rem; color: var(--muted); }
+.pos { color: var(--green); }
+.neg { color: var(--red); }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.alloc-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--border);
+  margin: 0.6rem 0;
+}
+.alloc-crypto { background: var(--purple); }
+.alloc-fd { background: var(--amber); }
+.alloc-other { background: var(--accent); }
+.alloc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 0.35rem;
+}
+.tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin: 1.25rem 0 1rem;
+  flex-wrap: wrap;
+}
+.tab {
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted);
+  cursor: pointer;
+}
+.tab.active {
+  background: var(--accent);
+  color: #0d1117;
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.panel { display: none; }
+.panel.active { display: block; }
+form.add-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.table-wrap { overflow-x: auto; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+th, td {
+  text-align: left;
+  padding: 0.65rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
+.actions-cell { display: flex; gap: 0.35rem; align-items: center; }
+.status { font-size: 0.8rem; color: var(--muted); margin-bottom: 0.75rem; }
+.empty { text-align: center; color: var(--muted); padding: 1.5rem 0; }
+.inline-add {
+  display: inline-flex;
+  gap: 0.3rem;
+  align-items: center;
+}
+.inline-add input {
+  width: 110px;
+  padding: 0.25rem 0.45rem;
+  font-size: 0.8rem;
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Portfolio Tracker</h1>
+  <div class="header-actions">
+    <button id="refreshBtn">Refresh Prices</button>
+    <button id="exportBtn">Export JSON</button>
+    <button id="importBtn">Import JSON</button>
+    <button id="resetBtn">Reset Defaults</button>
+    <input type="file" id="importFile" accept=".json" style="display:none">
+  </div>
+</header>
+
+<section class="summary-grid">
+  <div class="card">
+    <div class="card-label">Total Portfolio Value</div>
+    <div class="card-value" id="totalCurrent">₹0.00</div>
+    <div class="card-sub" id="assetCount">0 holdings</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Crypto Value</div>
+    <div class="card-value" id="cryptoTotal">₹0.00</div>
+    <div class="card-sub" id="cryptoSub">Live INR valuation</div>
+  </div>
+  <div class="card">
+    <div class="card-label">FD Current Value</div>
+    <div class="card-value" id="fdTotal">₹0.00</div>
+    <div class="card-sub" id="fdInterest">Interest: +₹0.00</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Other Assets</div>
+    <div class="card-value" id="otherTotal">₹0.00</div>
+    <div class="card-sub" id="otherSub">Stocks / MF / Bonds</div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-label">Allocation</div>
+  <div class="alloc-bar">
+    <div class="alloc-crypto" id="barCrypto" style="width:0%"></div>
+    <div class="alloc-fd" id="barFd" style="width:0%"></div>
+    <div class="alloc-other" id="barOther" style="width:0%"></div>
+  </div>
+  <div class="alloc-legend" id="allocLegend"></div>
+</section>
+
+<div class="tabs">
+  <button class="tab active" data-tab="crypto">Crypto</button>
+  <button class="tab" data-tab="fd">Fixed Deposits (FD)</button>
+  <button class="tab" data-tab="other">Stocks / MF / Other</button>
+</div>
+
+<section class="card panel active" id="panel-crypto">
+  <div class="status" id="priceStatus">Fetching live INR prices...</div>
+  <div class="table-wrap" style="margin-bottom:1.25rem">
+    <table>
+      <thead>
+        <tr>
+          <th>Coin</th>
+          <th>Current Holding</th>
+          <th>APY %</th>
+          <th>Live Price (₹)</th>
+          <th>Value (₹)</th>
+          <th>Increase Holding</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="cryptoBody"></tbody>
+    </table>
+  </div>
+  <form class="add-form" id="cryptoForm">
+    <input list="coinList" id="cId" placeholder="CoinGecko ID (e.g. ethereum)" required>
+    <datalist id="coinList">
+      <option value="solana">
+      <option value="bitcoin">
+      <option value="ethereum">
+      <option value="bonk">
+      <option value="tether">
+      <option value="binancecoin">
+      <option value="ripple">
+    </datalist>
+    <input type="text" id="cSym" placeholder="Symbol (e.g. ETH)" required>
+    <input type="number" step="any" id="cQty" placeholder="Quantity" required>
+    <input type="number" step="any" id="cApy" placeholder="APY % p.a. (0 if none)" value="0" required>
+    <button type="submit" class="primary">Add Coin</button>
+  </form>
+</section>
+
+<section class="card panel" id="panel-fd">
+  <div class="table-wrap" style="margin-bottom:1.25rem">
+    <table>
+      <thead>
+        <tr>
+          <th>FD Name / Bank</th>
+          <th>Principal</th>
+          <th>Rate % p.a.</th>
+          <th>Current Value</th>
+          <th>Interest Earned</th>
+          <th>Add Principal</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="fdBody"></tbody>
+    </table>
+  </div>
+  <form class="add-form" id="fdForm">
+    <input type="text" id="fBank" placeholder="Bank / Platform" required>
+    <input type="number" step="any" id="fPrincipal" placeholder="Principal (₹)" required>
+    <input type="number" step="any" id="fRate" placeholder="Interest % p.a." required>
+    <input type="number" step="any" id="fCurrent" placeholder="Current Value (₹, optional)">
+    <select id="fComp">
+      <option value="quarterly">Quarterly</option>
+      <option value="monthly">Monthly</option>
+      <option value="annually">Annually</option>
+      <option value="simple">Simple</option>
+    </select>
+    <button type="submit" class="primary">Add FD</button>
+  </form>
+</section>
+
+<section class="card panel" id="panel-other">
+  <div class="table-wrap" style="margin-bottom:1.25rem">
+    <table>
+      <thead>
+        <tr>
+          <th>Asset</th>
+          <th>Category</th>
+          <th>Qty</th>
+          <th>Avg Buy</th>
+          <th>Current Price</th>
+          <th>Value</th>
+          <th>P&amp;L</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="otherBody"></tbody>
+    </table>
+  </div>
+  <form class="add-form" id="otherForm">
+    <input type="text" id="oName" placeholder="Asset Name" required>
+    <select id="oCat">
+      <option value="Stock">Stock</option>
+      <option value="Mutual Fund">Mutual Fund</option>
+      <option value="Bond">Bond</option>
+      <option value="REIT / InvIT">REIT / InvIT</option>
+      <option value="Other">Other</option>
+    </select>
+    <input type="number" step="any" id="oQty" placeholder="Qty / Units" required>
+    <input type="number" step="any" id="oBuy" placeholder="Avg Buy (₹)" required>
+    <input type="number" step="any" id="oCurr" placeholder="Current Price (₹)" required>
+    <button type="submit" class="primary">Add Asset</button>
+  </form>
+</section>
+
+<script>
+const STORAGE_KEY = "portfolio_tracker_v2";
+const MS_PER_YEAR = 365.25 * 24 * 60 * 60 * 1000;
+const fmt = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
+
+function getDefaultState() {
+  const now = Date.now();
+  return {
+    crypto: [
+      { id: "solana", symbol: "SOL", baseQty: 1.00438454, apy: 4.6, anchorTime: now },
+      { id: "bitcoin", symbol: "BTC", baseQty: 0.0015144368, apy: 0, anchorTime: now }
+    ],
+    fd: [
+      { bank: "FD #1", principal: 2000, rate: 8.1, baseValue: 2033, comp: "quarterly", anchorTime: now }
+    ],
+    other: []
+  };
+}
+
+let state = loadState();
+let livePrices = {};
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed.crypto && parsed.fd && parsed.other) return parsed;
+    }
+  } catch (e) {}
+  const def = getDefaultState();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(def));
+  return def;
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function getLiveCryptoQty(c, now) {
+  if (!c.apy || c.apy <= 0) return c.baseQty;
+  const elapsedYears = Math.max(0, (now - c.anchorTime) / MS_PER_YEAR);
+  return c.baseQty * Math.pow(1 + c.apy / 100, elapsedYears);
+}
+
+function getLiveFdValue(f, now) {
+  const elapsedYears = Math.max(0, (now - f.anchorTime) / MS_PER_YEAR);
+  const r = f.rate / 100;
+  if (f.comp === "simple") {
+    return f.baseValue + f.principal * r * elapsedYears;
+  }
+  const n = f.comp === "monthly" ? 12 : f.comp === "quarterly" ? 4 : 1;
+  return f.baseValue * Math.pow(1 + r / n, n * elapsedYears);
+}
+
+async function fetchCryptoPrices() {
+  const statusEl = document.getElementById("priceStatus");
+  const ids = [...new Set(state.crypto.map(c => c.id.trim().toLowerCase()).filter(Boolean))];
+  if (!ids.length) {
+    statusEl.textContent = "Add a cryptocurrency to fetch live INR prices.";
+    render();
+    return;
+  }
+  statusEl.textContent = "Fetching live INR prices...";
+  try {
+    const url = `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids.join(","))}&vs_currencies=inr`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("API error");
+    const data = await res.json();
+    ids.forEach(id => {
+      if (data[id] && typeof data[id].inr === "number") {
+        livePrices[id] = data[id].inr;
+      }
+    });
+    statusEl.textContent = `Live prices updated at ${new Date().toLocaleTimeString("en-IN")}`;
+  } catch (err) {
+    statusEl.textContent = "Could not fetch live prices right now. Retrying on refresh.";
+  }
+  render();
+}
+
+function buildTables() {
+  const now = Date.now();
+  const cryptoBody = document.getElementById("cryptoBody");
+  if (!state.crypto.length) {
+    cryptoBody.innerHTML = `<tr><td colspan="7" class="empty">No crypto holdings added yet.</td></tr>`;
+  } else {
+    cryptoBody.innerHTML = state.crypto.map((c, i) => `
+      <tr>
+        <td><strong>${c.symbol}</strong> <span style="color:var(--muted);font-size:0.8em">${c.id}</span></td>
+        <td class="mono" id="c-qty-${i}"></td>
+        <td>${c.apy > 0 ? `<span class="pos">${c.apy}% p.a.</span>` : `<span style="color:var(--muted)">0%</span>`}</td>
+        <td id="c-price-${i}"></td>
+        <td id="c-val-${i}"></td>
+        <td>
+          <div class="inline-add">
+            <input type="number" step="any" id="c-add-${i}" placeholder="Add ${c.symbol}">
+            <button class="sm add-btn" onclick="increaseCrypto(${i})">+ Add</button>
+          </div>
+        </td>
+        <td><button class="sm danger" onclick="deleteItem('crypto', ${i})">Delete</button></td>
+      </tr>
+    `).join("");
+  }
+
+  const fdBody = document.getElementById("fdBody");
+  if (!state.fd.length) {
+    fdBody.innerHTML = `<tr><td colspan="7" class="empty">No Fixed Deposits added yet.</td></tr>`;
+  } else {
+    fdBody.innerHTML = state.fd.map((f, i) => `
+      <tr>
+        <td><strong>${f.bank}</strong></td>
+        <td>${fmt.format(f.principal)}</td>
+        <td>${f.rate}% (${f.comp})</td>
+        <td class="mono pos" id="f-val-${i}"></td>
+        <td class="pos" id="f-int-${i}"></td>
+        <td>
+          <div class="inline-add">
+            <input type="number" step="any" id="f-add-${i}" placeholder="Add ₹">
+            <button class="sm add-btn" onclick="increaseFd(${i})">+ Add</button>
+          </div>
+        </td>
+        <td><button class="sm danger" onclick="deleteItem('fd', ${i})">Delete</button></td>
+      </tr>
+    `).join("");
+  }
+
+  const otherBody = document.getElementById("otherBody");
+  if (!state.other.length) {
+    otherBody.innerHTML = `<tr><td colspan="8" class="empty">No other holdings added yet.</td></tr>`;
+  } else {
+    otherBody.innerHTML = state.other.map((o, i) => {
+      const inv = o.qty * o.buyPrice;
+      const curr = o.qty * o.currPrice;
+      const pnl = curr - inv;
+      const pct = inv > 0 ? (pnl / inv) * 100 : 0;
+      const cls = pnl >= 0 ? "pos" : "neg";
+      const sign = pnl >= 0 ? "+" : "";
+      return `
+        <tr>
+          <td><strong>${o.name}</strong></td>
+          <td>${o.category}</td>
+          <td>${o.qty}</td>
+          <td>${fmt.format(o.buyPrice)}</td>
+          <td>${fmt.format(o.currPrice)}</td>
+          <td>${fmt.format(curr)}</td>
+          <td><span class="${cls}">${sign}${fmt.format(pnl)} (${sign}${pct.toFixed(2)}%)</span></td>
+          <td><button class="sm danger" onclick="deleteItem('other', ${i})">Delete</button></td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  updateLiveValues(now);
+}
+
+function updateLiveValues(now = Date.now()) {
+  let cTotal = 0;
+  state.crypto.forEach((c, i) => {
+    const qty = getLiveCryptoQty(c, now);
+    const price = livePrices[c.id.toLowerCase()] ?? 0;
+    const val = qty * price;
+    cTotal += val;
+    const qEl = document.getElementById(`c-qty-${i}`);
+    const pEl = document.getElementById(`c-price-${i}`);
+    const vEl = document.getElementById(`c-val-${i}`);
+    if (qEl) qEl.textContent = qty.toFixed(c.symbol === "BTC" ? 10 : 8);
+    if (pEl) pEl.textContent = price > 0 ? fmt.format(price) : "—";
+    if (vEl) vEl.textContent = price > 0 ? fmt.format(val) : "—";
+  });
+
+  let fTotal = 0;
+  let fPrincipal = 0;
+  state.fd.forEach((f, i) => {
+    const val = getLiveFdValue(f, now);
+    const interest = val - f.principal;
+    fTotal += val;
+    fPrincipal += f.principal;
+    const vEl = document.getElementById(`f-val-${i}`);
+    const iEl = document.getElementById(`f-int-${i}`);
+    if (vEl) vEl.textContent = `₹${val.toFixed(4)}`;
+    if (iEl) iEl.textContent = `+${fmt.format(interest)}`;
+  });
+
+  let oTotal = 0;
+  state.other.forEach(o => {
+    oTotal += o.qty * o.currPrice;
+  });
+
+  const grandTotal = cTotal + fTotal + oTotal;
+  document.getElementById("totalCurrent").textContent = fmt.format(grandTotal);
+  document.getElementById("assetCount").textContent = `${state.crypto.length + state.fd.length + state.other.length} holdings`;
+  document.getElementById("cryptoTotal").textContent = fmt.format(cTotal);
+  document.getElementById("fdTotal").textContent = fmt.format(fTotal);
+  document.getElementById("fdInterest").textContent = `Interest: +${fmt.format(fTotal - fPrincipal)} (Principal: ${fmt.format(fPrincipal)})`;
+  document.getElementById("otherTotal").textContent = fmt.format(oTotal);
+
+  const pCrypto = grandTotal > 0 ? (cTotal / grandTotal) * 100 : 0;
+  const pFd = grandTotal > 0 ? (fTotal / grandTotal) * 100 : 0;
+  const pOther = grandTotal > 0 ? (oTotal / grandTotal) * 100 : 0;
+  document.getElementById("barCrypto").style.width = pCrypto + "%";
+  document.getElementById("barFd").style.width = pFd + "%";
+  document.getElementById("barOther").style.width = pOther + "%";
+  document.getElementById("allocLegend").innerHTML = `
+    <span><span class="dot alloc-crypto"></span>Crypto: ${pCrypto.toFixed(1)}% (${fmt.format(cTotal)})</span>
+    <span><span class="dot alloc-fd"></span>FDs: ${pFd.toFixed(1)}% (${fmt.format(fTotal)})</span>
+    <span><span class="dot alloc-other"></span>Other: ${pOther.toFixed(1)}% (${fmt.format(oTotal)})</span>
+  `;
+}
+
+function render() {
+  buildTables();
+}
+
+window.increaseCrypto = function(index) {
+  const input = document.getElementById(`c-add-${index}`);
+  const addQty = parseFloat(input.value);
+  if (isNaN(addQty) || addQty === 0) return;
+  const now = Date.now();
+  const c = state.crypto[index];
+  const currentQty = getLiveCryptoQty(c, now);
+  c.baseQty = Math.max(0, currentQty + addQty);
+  c.anchorTime = now;
+  input.value = "";
+  saveState();
+  updateLiveValues(now);
+};
+
+window.increaseFd = function(index) {
+  const input = document.getElementById(`f-add-${index}`);
+  const addAmt = parseFloat(input.value);
+  if (isNaN(addAmt) || addAmt === 0) return;
+  const now = Date.now();
+  const f = state.fd[index];
+  const currentVal = getLiveFdValue(f, now);
+  f.principal = Math.max(0, f.principal + addAmt);
+  f.baseValue = Math.max(0, currentVal + addAmt);
+  f.anchorTime = now;
+  input.value = "";
+  saveState();
+  buildTables();
+};
+
+window.deleteItem = function(type, index) {
+  state[type].splice(index, 1);
+  saveState();
+  buildTables();
+};
+
+document.getElementById("cryptoForm").addEventListener("submit", e => {
+  e.preventDefault();
+  state.crypto.push({
+    id: document.getElementById("cId").value.trim().toLowerCase(),
+    symbol: document.getElementById("cSym").value.trim().toUpperCase(),
+    baseQty: parseFloat(document.getElementById("cQty").value),
+    apy: parseFloat(document.getElementById("cApy").value) || 0,
+    anchorTime: Date.now()
+  });
+  saveState();
+  e.target.reset();
+  document.getElementById("cApy").value = "0";
+  fetchCryptoPrices();
+});
+
+document.getElementById("fdForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const principal = parseFloat(document.getElementById("fPrincipal").value);
+  const currInput = parseFloat(document.getElementById("fCurrent").value);
+  state.fd.push({
+    bank: document.getElementById("fBank").value.trim(),
+    principal: principal,
+    rate: parseFloat(document.getElementById("fRate").value),
+    baseValue: isNaN(currInput) ? principal : currInput,
+    comp: document.getElementById("fComp").value,
+    anchorTime: Date.now()
+  });
+  saveState();
+  e.target.reset();
+  buildTables();
+});
+
+document.getElementById("otherForm").addEventListener("submit", e => {
+  e.preventDefault();
+  state.other.push({
+    name: document.getElementById("oName").value.trim(),
+    category: document.getElementById("oCat").value,
+    qty: parseFloat(document.getElementById("oQty").value),
+    buyPrice: parseFloat(document.getElementById("oBuy").value),
+    currPrice: parseFloat(document.getElementById("oCurr").value)
+  });
+  saveState();
+  e.target.reset();
+  buildTables();
+});
+
+document.querySelectorAll(".tab").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+  });
+});
+
+document.getElementById("refreshBtn").addEventListener("click", fetchCryptoPrices);
+
+document.getElementById("resetBtn").addEventListener("click", () => {
+  state = getDefaultState();
+  saveState();
+  fetchCryptoPrices();
+});
+
+document.getElementById("exportBtn").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "portfolio-backup.json";
+  a.click();
+});
+
+document.getElementById("importBtn").addEventListener("click", () => {
+  document.getElementById("importFile").click();
+});
+
+document.getElementById("importFile").addEventListener("change", e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (parsed.crypto && parsed.fd && parsed.other) {
+        state = parsed;
+        saveState();
+        fetchCryptoPrices();
+      }
+    } catch (err) {}
+  };
+  reader.readAsText(file);
+});
+
+buildTables();
+fetchCryptoPrices();
+setInterval(() => updateLiveValues(Date.now()), 1000);
+</script>
+</body>
+</html>
